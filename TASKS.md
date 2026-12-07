@@ -120,12 +120,12 @@
 
 | Task | Status | Notes |
 |---|---|---|
-| **10.1** Offline metrics | ⏳ | Add NDCG, diversity scores |
-| **10.2** Synthetic profiles | ⏳ | Generate test users |
-| **10.3** Quality monitoring | ⏳ | Track metrics over time |
-| **10.4** Test dataset | ⏳ | `evaluation/build_golden.py` outputs candidate sets (review + merge manually); feedback-driven expansion pending |
-| **10.5** A/B framework | ⏳ | Test recommendation variants |
-| **10.6** Performance suite | ⏳ | Measure latency/throughput |
+| **10.1** Offline metrics | ✅ | nDCG@K, MAP@K, Precision@K, Known-Positive Recall@100, ILD, Gini, intent alignment, completeness, and deterministic constraint checks (Evaluation Suite v2) |
+| **10.2** Synthetic profiles | ⏳ | Personalization harness implemented (`evaluation/personalization.py`); full MovieLens/synthetic personalization run deferred to post-v1.0 backlog |
+| **10.3** Quality monitoring | ⏳ | Evidently HTML report and immutable v2 baseline snapshots (`evaluation/baseline_v2.json`) implemented; automated CI/scheduled drift monitoring deferred to post-v1.0 backlog |
+| **10.4** Test dataset | ✅ | 62-query legacy golden set (`evaluation/evaluation_set.json`) + 101-query v2 product splits (51 dev / 50 regression, 379 references, frozen v2.2 catalog); feedback-driven expansion deferred |
+| **10.5** A/B framework | ✅ | Counterfactual A/B (`--ab-compare`) and v2 paired family-bootstrap comparison with promotion gates (`docs/evaluation_v2_baseline.md`) |
+| **10.6** Performance suite | ✅ | 400-request ABBA/BAAB warm-model cache-cold latency benchmark (measured P50 137.8ms / P95 248.4ms on Intel Arc GPU OpenVINO) |
 
 ### 11. Elasticsearch Retrieval Migration (Priority: High)
 
@@ -136,7 +136,7 @@
 | **11.3** Nightly data sync ETL | ✅ | `scripts/run_elasticsearch_sync.py` bulk indexes catalog embeddings + availability; documented cron usage |
 | **11.4** ANN/Hybrid query prototype | ✅ | `api/core/elasticsearch_search.py` wraps ES kNN + filters with tests for exclusions and keyword blending |
 | **11.5** API integration | ✅ | `ann_candidates` now queries Elasticsearch via kNN (allowlists/exclusions preserved) and feeds the existing mixer |
-| **11.6** Evaluation & rollout | ⏳ | Re-run `make eval`, capture metrics vs. current pipeline, monitor latency; update docs/env vars for staging/production deployment
+| **11.6** Evaluation & rollout | ✅ | Elasticsearch 8.13 is the default backend; measured v2 baseline recorded in `evaluation/baseline_v2.json` (nDCG@10=0.7329, MAP@10=0.6634, Recall@100=0.8530; hosted staging rollout deferred) |
 
 ### 12. Query Filter Unification (Priority: Medium)
 
@@ -147,3 +147,10 @@
 | **12.3** Derive SearchFilters from normalized intent | ✅ | Elasticsearch filters/text queries now consume the normalized intent fields instead of raw matcher output |
 | **12.4** Extend legacy parser for titles/keywords | ✅ | IntentFilters track matcher-provided titles/keywords so strict filtering and ANN allowlists can enforce them |
 | **12.5** Tests & eval | ✅ | Added regression test covering anime query normalization and reran `evaluation/sweep_query` for anime sci-fi scenario |
+
+### Post-v1.0 Backlog (Evaluation Suite v2)
+
+- Resolve the 5 provider-filtered queries returning empty lists (currently causing v2 promotion preflight to report `INVALID`) plus the 26 constraint-violation and 2 canonical-order defects recorded in `evaluation/baseline_v2.json`.
+- Resolve the 94 unresolved judgments under `v2.2` evidence (studio, award, and country/date-specific streaming facts) so `baseline_v2.json` moves beyond `quality_status: "inconclusive"`.
+- Qualify the experimental `v2.3` contextual evidence profile (currently 13/14 = 92.86%, failing 1 `unknown_award` control vs. ≥95% gate in `docs/nimble_sufficiency_assessment.md`) and capture a clean post-v1.0 reference snapshot.
+- Execute the full MovieLens/synthetic personalization benchmark (`evaluation/personalization.py`) and wire automated CI/scheduled drift monitoring.
