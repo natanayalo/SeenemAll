@@ -7,7 +7,7 @@
     "compression": "^1.8.2",
     "express": "^5.2.1",
     "http-proxy-middleware": "^3.0.7",
-    "react": "^19.2.0",
+    "react": "^19.3.1",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.2.0"
   },
@@ -19,7 +19,7 @@
     "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.3",
-    "@types/react": "^19.2.2",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.1",
     "@vitejs/plugin-react": "^6.1.1",
     "jsdom": "^27.0.0",
