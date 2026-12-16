@@ -1,0 +1,81 @@
+name: SeenemAll Release
+run-name: SeenemAll release of ${{ github.sha }}
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: seenemall-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    steps:
+      - name: Verify CI at the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/seenemall-production" |
+            jq -e '.deployment_branch_policy.protected_branches == true and
+              any(.protection_rules[]; .type == "required_reviewers" and
+                any(.reviewers[]; .reviewer.login == "natanayalo"))' >/dev/null
+          for workflow in ci.yml e2e.yml; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&branch=master&head_sha=$GITHUB_SHA" \
+              --jq '.workflow_runs[0].conclusion')
+            if [[ $result != success ]]; then
+              printf '%s has not passed for %s\n' "$workflow" "$GITHUB_SHA" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish immutable candidate images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          image_base="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx build --platform linux/amd64 --push --tag "$image_base-api:$GITHUB_SHA" --metadata-file api-build.json .
+          docker buildx build --platform linux/amd64 --push --tag "$image_base-frontend:$GITHUB_SHA" --metadata-file frontend-build.json frontend
+          api_digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' api-build.json)
+          frontend_digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' frontend-build.json)
+          jq -n --arg commit "$GITHUB_SHA" --arg api "$image_base-api@$api_digest" \
+            --arg frontend "$image_base-frontend@$frontend_digest" \
+            '{commit: $commit, api: $api, frontend: $frontend}' > seenemall-release.json
+          {
+            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+            printf 'API: `%s`\n\n' "$image_base-api@$api_digest"
+            printf 'Frontend: `%s`\n' "$image_base-frontend@$frontend_digest"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seenemall-candidate
+          path: seenemall-release.json
+          if-no-files-found: error
+  approve:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: seenemall-production
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: seenemall-candidate
+      - name: Confirm the reviewed candidate matches this run
+        run: jq -e --arg commit "$GITHUB_SHA" '.commit == $commit' seenemall-release.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seenemall-approved-release
+          path: seenemall-release.json
+          if-no-files-found: error

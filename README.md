@@ -252,6 +252,8 @@ Elasticsearch documents include the above fields so both ANN and the reranker ca
 ## 🧪 Testing & Tooling
 
 - `./.venv/bin/python -m pytest` for unit/integration tests (coverage gate: 85%)
+- See [Preview and release](docs/preview-and-release.md) for the disposable
+  PostgreSQL, Elasticsearch, and Playwright smoke test and the approved rollout.
 - `tests/unit/test_filter_matcher.py` verifies the spaCy matcher (languages, genres, people, reference titles)
 - `tests/unit/test_elasticsearch_search.py` asserts dual-search client-side weighted RRF and filter placement
 - `make lint` (if configured) for static checks
