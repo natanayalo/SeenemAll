@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 const proxyPaths = ['/recommend', '/user', '/availability', '/health'];
 
@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: './src/setupTests.ts',
+      exclude: [...configDefaults.exclude, 'e2e/**'],
     },
   };
 });
