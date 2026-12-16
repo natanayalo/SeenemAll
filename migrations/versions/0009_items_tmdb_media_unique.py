@@ -15,7 +15,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.drop_index("ix_items_tmdb_id", table_name="items")
+    op.drop_index("ix_items_tmdb_id", table_name="items", if_exists=True)
     op.create_unique_constraint(
         "uq_items_tmdb_media_type", "items", ["tmdb_id", "media_type"]
     )

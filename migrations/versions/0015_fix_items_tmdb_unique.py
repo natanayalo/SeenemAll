@@ -17,9 +17,22 @@ depends_on = None
 def upgrade() -> None:
     # Drop legacy single-column unique constraint on tmdb_id if present
     op.execute("ALTER TABLE items DROP CONSTRAINT IF EXISTS items_tmdb_id_key")
-    # Ensure composite unique constraint on (tmdb_id, media_type)
+    # Fresh databases have the composite constraint from revision 0009.
     op.execute(
-        "ALTER TABLE items ADD CONSTRAINT uq_items_tmdb_media_type UNIQUE (tmdb_id, media_type)"
+        """
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conrelid = 'items'::regclass
+                  AND conname = 'uq_items_tmdb_media_type'
+            ) THEN
+                ALTER TABLE items ADD CONSTRAINT uq_items_tmdb_media_type
+                    UNIQUE (tmdb_id, media_type);
+            END IF;
+        END;
+        $$;
+        """
     )
 
 
