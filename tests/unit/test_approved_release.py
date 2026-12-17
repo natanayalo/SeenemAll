@@ -18,7 +18,15 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize(
-    ("mode", "exit_code"), [("approved", 0), ("rollback", 1), ("unapproved", 1)]
+    ("mode", "exit_code"),
+    [
+        ("approved", 0),
+        ("rollback", 1),
+        ("api_health_fail", 1),
+        ("frontend_health_fail", 1),
+        ("rollback_fail", 2),
+        ("unapproved", 1),
+    ],
 )
 def test_approved_release(mode, exit_code, tmp_path, monkeypatch):
     command = tmp_path / "stub"
@@ -42,13 +50,19 @@ case "${0##*/} $*" in
   "docker compose "*ps*"--status running -q "*) echo "running-${@: -1}" ;;
   "docker inspect "*) printf 'sha256:%s\n' "$DIGEST" ;;
   "docker compose "*candidate.yml*"up "*)
-    [[ $MODE != rollback ]] ;;
+    [[ $MODE != rollback && $MODE != rollback_fail ]] ;;
+  "docker compose "*candidate.yml*"exec -T api "*)
+    [[ $MODE != api_health_fail ]] ;;
+  "docker compose "*candidate.yml*"exec -T frontend "*)
+    [[ $MODE != frontend_health_fail ]] ;;
+  "docker compose "*rollback.yml*"up "*)
+    [[ $MODE != rollback_fail ]] ;;
 esac
 """,
         encoding="utf-8",
     )
     command.chmod(0o755)
-    for name in ("gh", "docker"):
+    for name in ("gh", "docker", "sleep"):
         (tmp_path / name).symlink_to(command)
     site_file = tmp_path / "compose.yml"
     site_file.touch()
@@ -74,8 +88,16 @@ esac
     if mode == "approved":
         assert "Deployed approved SeenemAll commit" in result.stdout
         assert active.read_text(encoding="utf-8").count("@sha256:") == 2
-    elif mode == "rollback":
+    elif mode in {"rollback", "api_health_fail", "frontend_health_fail"}:
         assert "Previous images restored and healthy" in result.stderr
+        assert "rollback.yml up " in log
+        if mode == "api_health_fail":
+            assert "candidate.yml exec -T api " in log
+        elif mode == "frontend_health_fail":
+            assert "candidate.yml exec -T frontend " in log
+        assert not active.exists()
+    elif mode == "rollback_fail":
+        assert "Rollback failed. Previous images:" in result.stderr
         assert "rollback.yml up " in log
         assert not active.exists()
     else:
