@@ -19,6 +19,14 @@ Logs and Playwright failure artifacts are under `.tmp/e2e/`.
 
 ## Approve a merge and release
 
+For the Windows site, review the current SeenemAll PR on GitHub and choose
+**Merge & Deploy** on its Code Agent dashboard card. The App merges the reviewed
+revision, and the release workflow builds images after both push workflows pass
+at that merge commit. The Windows runner uses the dashboard request to select
+that release, checks the site, and reports the outcome in Deployments.
+
+For a manually dispatched release:
+
 1. Review the PR at its current commit and check that CI and SeenemAll E2E have
    passed before approving. GitHub invalidates stale approvals when new commits
    are pushed. When merging via GitHub CLI, pass the reviewed commit as
